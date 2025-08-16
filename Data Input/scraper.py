@@ -23,22 +23,31 @@ def get_papers_by_venue(venue_id):
 # Get paper data including reviews and decisions
 def get_paper_data(paper_id):
     note = client.get_note(paper_id)    # Get paper's main details
-    reply_notes = client.get_notes(forum = paper_id, replyto = paper_id)    # Get all replies to the paper
+    reply_notes = client.get_notes(forum = paper_id)    # Get all replies to the paper
     review = {"decision": None, "reviews": []}
 
     for reply in reply_notes:   # Iterate through all replies
         if reply.content.get("title", {}).get("value", "") == "Paper Decision":     # Check if it's a decision
             review["decision"] = reply.content.get("decision", {}).get("value", "")
 
-        else:
-            review_data = {"scores": {}}
+        # Review notes
+        elif any(k in reply.content for k in ["soundness", "presentation", "contribution", "rating", "confidence"]):
+            review_data = {}
 
-            for field, value_obj in reply.content.items():
-                if isinstance(value_obj, dict) and "value" in value_obj:
-                    if isinstance(value_obj["value"], (int, float)):
-                        review_data["scores"][field] = value_obj["value"]
+            for field in ["soundness", "presentation", "contribution", "rating", "confidence"]:
+                val_obj = reply.content.get(field)
+                if isinstance(val_obj, dict) and "value" in val_obj:
+                    val = val_obj["value"]
 
-            if review_data["scores"]:
+                    # If string contains a number at start ("3 good", "6: marginally above ...")
+                    if isinstance(val, str):
+                        num = val.split(":")[0].split()[0]  # before ":" or first word
+                        if num.isdigit():
+                            review_data[field] = int(num)
+                    elif isinstance(val, (int, float)):
+                        review_data[field] = val
+
+            if review_data:
                 review["reviews"].append(review_data)
 
     return {
@@ -51,7 +60,7 @@ def get_paper_data(paper_id):
 venue_id = os.getenv("VENUE_ID")
 papers = get_papers_by_venue(venue_id)
 
-papers = papers[:]
+papers = papers[:1000]
 
 print(f"Processing {len(papers)} papers...")
 

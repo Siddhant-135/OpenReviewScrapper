@@ -5,6 +5,7 @@ from google.genai import types
 import re
 import time
 import os
+from Prompts import Prompt_Neutral_Basic
 
 # Extract paper IDs from a JSON file
 def extract_paper_ids(filepath: str) -> list[str]:
@@ -44,7 +45,21 @@ def call_gemini(prompt: str, pdf_data: bytes, client, attempt: int = 1, max_atte
             ),
         ]
 
+        review_schema = {
+            "type": "object",
+            "properties": {
+                "soundness": {"type": "integer", "minimum": 1, "maximum": 4},
+                "presentation": {"type": "integer", "minimum": 1, "maximum": 4},
+                "contribution": {"type": "integer", "minimum": 1, "maximum": 4},
+                "rating": {"type": "integer", "minimum": 1, "maximum": 10},
+                "confidence": {"type": "integer", "minimum": 1, "maximum": 5}
+            },
+            "required": ["soundness", "presentation", "contribution", "rating", "confidence"]
+        }
+
         config = types.GenerateContentConfig(
+            response_schema=review_schema,
+            response_mime_type="application/json",
             thinking_config=types.ThinkingConfig(
                 thinking_budget=-1,
             ),
@@ -56,25 +71,18 @@ def call_gemini(prompt: str, pdf_data: bytes, client, attempt: int = 1, max_atte
             config=config,
         )
 
-        content = response.text.strip() if response.text else ""
+        content = response.text.strip() if response.text else "{}"
         print("Gemini Response:", content)
 
-        if re.fullmatch(r"\d+", content):
-            return int(content)
-        else:
-            print("❌ Response is not a pure number.")
-
-            if attempt <= max_attempts:
-                print("🔁 Retrying Gemini call...")
-                return call_gemini(prompt, pdf_data, client, attempt=attempt + 1, max_attempts=max_attempts)
-            else:
-                print("❌ Maximum retry attempts reached.")
-                return -1
+        scores = json.loads(content)
+        return scores
 
     except Exception as e:
-        print(f"Error calling Gemini: {e}")
-        time.sleep(120)
-        return call_gemini(prompt, pdf_data, client, attempt=attempt, max_attempts=max_attempts)
+        if attempt < max_attempts:
+            print(f"Retrying due to error: {e}")
+            return call_gemini(prompt, pdf_data, client, attempt + 1, max_attempts)
+        else:
+            raise
 
 # Save result to file
 def save_result_to_file(result: dict[str, object], filepath: str) -> None:
@@ -115,7 +123,7 @@ for paper_id in ids[::50]:
         scores = []
 
         # Evaluate using each prompt
-        for i, prompt in enumerate(PROMPTS, start=1):
+        for i, prompt in enumerate(Prompt_Neutral_Basic, start=1):
             score = call_gemini(prompt, pdf_data, client)
             scores.append(score)
             print(f"🧠 Prompt {i}: Score = {score}")
