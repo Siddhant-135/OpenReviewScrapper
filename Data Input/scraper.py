@@ -60,7 +60,7 @@ def get_paper_data(paper_id):
 venue_id = os.getenv("VENUE_ID")
 papers = get_papers_by_venue(venue_id)
 
-papers = papers[:1000]
+papers = papers[1000:5000]
 
 print(f"Processing {len(papers)} papers...")
 

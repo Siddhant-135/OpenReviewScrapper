@@ -6,6 +6,9 @@ import re
 import time
 import os
 from Prompts import Prompt_Neutral_Basic
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Extract paper IDs from a JSON file
 def extract_paper_ids(filepath: str) -> list[str]:
@@ -106,7 +109,7 @@ if os.path.exists(output_path):
 ids = extract_paper_ids(os.getenv("SORTED_OUTPUT_FILE"))
 print(f"Extracted {len(ids)} paper IDs from JSON file.")
 
-for paper_id in ids[::50]:
+for paper_id in ids[::]:
     if paper_id in processed_ids:
         print(f"⏩ Already processed: {paper_id}")
         continue
@@ -128,9 +131,12 @@ for paper_id in ids[::50]:
             scores.append(score)
             print(f"🧠 Prompt {i}: Score = {score}")
 
-        result = call_gemini("Please rate this paper.", pdf_data, client)
-        print(f"✅ Evaluation result for {paper_id}: {result}")
+        result = {
+            "paper_id": paper_id,
+            "scores": scores
+        }
+
         save_result_to_file(result, output_path)
-        
+
     except Exception as e:
         print(f"❌ Error processing {paper_id}: {e}")

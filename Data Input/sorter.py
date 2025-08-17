@@ -7,7 +7,7 @@ load_dotenv()
 def compute_avg_rating(paper):
     ratings = []
     for review in paper.get("reviews", []):
-        rating = review.get("scores", {}).get("rating")
+        rating = review.get("rating")
         if isinstance(rating, (int, float)):
             ratings.append(rating)
     return sum(ratings) / len(ratings) if ratings else 0
